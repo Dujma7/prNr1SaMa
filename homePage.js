@@ -1,5 +1,5 @@
-import {client} from "./website/blog/sanity.js"
-import "./sponsor.js"
+import { client } from "./website/blog/sanity.js";
+import "./sponsor.js";
 
 const query = `*[_type == "homePage"][0]{
   heroTitle,
@@ -10,6 +10,12 @@ const query = `*[_type == "homePage"][0]{
   promoVideo1,
   promoVideo2
 }`;
+
+function optimizeSanityImageUrl(url, { width = 1200, quality = 75 } = {}) {
+  if (!url || !url.includes("cdn.sanity.io")) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}w=${width}&fit=max&auto=format&q=${quality}`;
+}
 
 function extractYouTubeId(url) {
   if (!url) return null;
@@ -90,37 +96,48 @@ async function loadHomePage() {
     if (!data) return;
 
     // 1. Hero Section Data
-    if (data.heroTitle) document.getElementById('hero-title').innerText = data.heroTitle;
-    if (data.heroSubtitle) document.getElementById('hero-subtitle').innerText = data.heroSubtitle;
+    if (data.heroTitle) document.getElementById("hero-title").innerText = data.heroTitle;
+    if (data.heroSubtitle) document.getElementById("hero-subtitle").innerText = data.heroSubtitle;
 
     // Reveal the hero text and button smoothly together
-    const heroContent = document.getElementById('hero-content');
+    const heroContent = document.getElementById("hero-content");
     if (heroContent) {
-      heroContent.classList.add('content-visible');
+      heroContent.classList.add("content-visible");
     }
 
-    const aboutBtn = document.getElementById("aboutBTN")
+    const aboutBtn = document.getElementById("aboutBTN");
     if (aboutBtn) {
-        aboutBtn.classList.add("content-visible")
+      aboutBtn.classList.add("content-visible");
     }
 
     // 2. About Section
-    if (data.aboutTitle) document.getElementById('about-title').innerText = data.aboutTitle;
-    if (data.aboutText) document.getElementById('about-text').innerText = data.aboutText;
+    if (data.aboutTitle) document.getElementById("about-title").innerText = data.aboutTitle;
+    if (data.aboutText) document.getElementById("about-text").innerText = data.aboutText;
 
     // 3. Carousel Section
     if (data.galleryImages && data.galleryImages.length > 0) {
-      const carouselContainer = document.getElementById('carousel-inner');
-      carouselContainer.innerHTML = '';
+      const carouselContainer = document.getElementById("carousel-inner");
+      carouselContainer.innerHTML = "";
+
+      const isMobile = window.matchMedia("(max-width: 768px)").matches;
+      const targetWidth = isMobile ? 800 : 1400;
 
       data.galleryImages.forEach((imageUrl, index) => {
-        const itemDiv = document.createElement('div');
-        itemDiv.className = `carousel-item ${index === 0 ? 'active' : ''}`;
+        const itemDiv = document.createElement("div");
+        itemDiv.className = `carousel-item ${index === 0 ? "active" : ""}`;
 
-        const img = document.createElement('img');
-        img.className = 'd-block carouselIMG';
-        img.src = imageUrl;
+        const img = document.createElement("img");
+        img.className = "d-block carouselIMG";
+        img.src = optimizeSanityImageUrl(imageUrl, { width: targetWidth, quality: 75 });
         img.alt = `Slika ${index + 1}`;
+
+        if (index === 0) {
+          img.fetchPriority = "high";
+          img.decoding = "sync";
+        } else {
+          img.loading = "lazy";
+          img.decoding = "async";
+        }
 
         itemDiv.appendChild(img);
         carouselContainer.appendChild(itemDiv);
@@ -128,23 +145,22 @@ async function loadHomePage() {
     }
 
     // 4. Promo Video 1
-   if (data.promoVideo1) {
-  if (data.promoVideo1.title) document.getElementById('promo1-title').innerText = data.promoVideo1.title;
-  if (data.promoVideo1.subtitle) document.getElementById('promo1-subtitle').innerText = `"${data.promoVideo1.subtitle}"`;
-  if (data.promoVideo1.description) document.getElementById('promo1-desc').innerText = data.promoVideo1.description;
-  initYouTubeFacade('promo1-facade', data.promoVideo1, 'promo1-iframe');
-}
+    if (data.promoVideo1) {
+      if (data.promoVideo1.title) document.getElementById("promo1-title").innerText = data.promoVideo1.title;
+      if (data.promoVideo1.subtitle) document.getElementById("promo1-subtitle").innerText = `"${data.promoVideo1.subtitle}"`;
+      if (data.promoVideo1.description) document.getElementById("promo1-desc").innerText = data.promoVideo1.description;
+      initYouTubeFacade("promo1-facade", data.promoVideo1, "promo1-iframe");
+    }
 
-// 5. Promo Video 2
-if (data.promoVideo2) {
-  if (data.promoVideo2.title) document.getElementById('promo2-title').innerText = data.promoVideo2.title;
-  if (data.promoVideo2.subtitle) document.getElementById('promo2-subtitle').innerText = `"${data.promoVideo2.subtitle}"`;
-  initYouTubeFacade('promo2-facade', data.promoVideo2, 'promo2-iframe');
-}
-
+    // 5. Promo Video 2
+    if (data.promoVideo2) {
+      if (data.promoVideo2.title) document.getElementById("promo2-title").innerText = data.promoVideo2.title;
+      if (data.promoVideo2.subtitle) document.getElementById("promo2-subtitle").innerText = `"${data.promoVideo2.subtitle}"`;
+      initYouTubeFacade("promo2-facade", data.promoVideo2, "promo2-iframe");
+    }
   } catch (error) {
-    console.error('Greška pri dohvaćanju podataka iz Sanityja:', error);
+    console.error("Greška pri dohvaćanju podataka iz Sanityja:", error);
   }
 }
 
-document.addEventListener('DOMContentLoaded', loadHomePage);
+document.addEventListener("DOMContentLoaded", loadHomePage);
