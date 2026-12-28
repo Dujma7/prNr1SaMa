@@ -11,6 +11,78 @@ const query = `*[_type == "homePage"][0]{
   promoVideo2
 }`;
 
+function extractYouTubeId(url) {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|watch\?v=))([A-Za-z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+}
+
+function initYouTubeFacade(containerId, videoData, fallbackId) {
+  const container = document.getElementById(containerId);
+  if (!container || !videoData?.embedUrl) return;
+
+  const embedUrl = videoData.embedUrl;
+  const videoId = extractYouTubeId(embedUrl);
+  const title = videoData.title || "YouTube video player";
+
+  // No recognized YouTube ID (e.g. Vimeo or custom URL): fall back to normal iframe
+  if (!videoId) {
+    container.innerHTML = "";
+    container.appendChild(createYouTubeIframe(embedUrl, title, fallbackId));
+    return;
+  }
+
+  const img = document.createElement("img");
+  img.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+  img.alt = title;
+  img.loading = "lazy";
+  img.decoding = "async";
+
+  // Optional: upgrade to maxresdefault if it exists, otherwise keep hqdefault
+  const hiRes = new Image();
+  hiRes.onload = () => {
+    if (hiRes.naturalWidth > 120) img.src = hiRes.src;
+  };
+  hiRes.src = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+
+  container.setAttribute("aria-label", `Play: ${title}`);
+  container.replaceChildren(img);
+
+  const mount = () => {
+    if (container.classList.contains("is-loaded")) return;
+    container.classList.add("is-loaded");
+
+    const separator = embedUrl.includes("?") ? "&" : "?";
+    const autoplayUrl = `${embedUrl}${separator}autoplay=1`;
+    container.replaceChildren(createYouTubeIframe(autoplayUrl, title, fallbackId));
+  };
+
+  container.addEventListener("click", mount, { once: true });
+  container.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      mount();
+    }
+  });
+}
+
+function createYouTubeIframe(src, title, id) {
+  const iframe = document.createElement("iframe");
+  iframe.id = id;
+  iframe.className = "iframe";
+  iframe.src = src;
+  iframe.title = title;
+  iframe.frameBorder = "0";
+  iframe.allow =
+    "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+  iframe.referrerPolicy = "strict-origin-when-cross-origin";
+  iframe.allowFullscreen = true;
+  iframe.style.cssText = "width:100%;height:100%;border:0;";
+  return iframe;
+}
+
 async function loadHomePage() {
   try {
     const data = await client.fetch(query);
@@ -56,19 +128,19 @@ async function loadHomePage() {
     }
 
     // 4. Promo Video 1
-    if (data.promoVideo1) {
-      if (data.promoVideo1.title) document.getElementById('promo1-title').innerText = data.promoVideo1.title;
-      if (data.promoVideo1.subtitle) document.getElementById('promo1-subtitle').innerText = `"${data.promoVideo1.subtitle}"`;
-      if (data.promoVideo1.description) document.getElementById('promo1-desc').innerText = data.promoVideo1.description;
-      if (data.promoVideo1.embedUrl) document.getElementById('promo1-iframe').src = data.promoVideo1.embedUrl;
-    }
+   if (data.promoVideo1) {
+  if (data.promoVideo1.title) document.getElementById('promo1-title').innerText = data.promoVideo1.title;
+  if (data.promoVideo1.subtitle) document.getElementById('promo1-subtitle').innerText = `"${data.promoVideo1.subtitle}"`;
+  if (data.promoVideo1.description) document.getElementById('promo1-desc').innerText = data.promoVideo1.description;
+  initYouTubeFacade('promo1-facade', data.promoVideo1, 'promo1-iframe');
+}
 
-    // 5. Promo Video 2
-    if (data.promoVideo2) {
-      if (data.promoVideo2.title) document.getElementById('promo2-title').innerText = data.promoVideo2.title;
-      if (data.promoVideo2.subtitle) document.getElementById('promo2-subtitle').innerText = `"${data.promoVideo2.subtitle}"`;
-      if (data.promoVideo2.embedUrl) document.getElementById('promo2-iframe').src = data.promoVideo2.embedUrl;
-    }
+// 5. Promo Video 2
+if (data.promoVideo2) {
+  if (data.promoVideo2.title) document.getElementById('promo2-title').innerText = data.promoVideo2.title;
+  if (data.promoVideo2.subtitle) document.getElementById('promo2-subtitle').innerText = `"${data.promoVideo2.subtitle}"`;
+  initYouTubeFacade('promo2-facade', data.promoVideo2, 'promo2-iframe');
+}
 
   } catch (error) {
     console.error('Greška pri dohvaćanju podataka iz Sanityja:', error);
